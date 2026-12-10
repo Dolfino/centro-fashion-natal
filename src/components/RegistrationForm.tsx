@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   Camera,
@@ -11,7 +10,6 @@ import {
   Eye,
   FileBadge2,
   ImagePlus,
-  LayoutDashboard,
   MapPin,
   Plus,
   RefreshCw,
@@ -676,14 +674,6 @@ export function RegistrationForm() {
                 <p className="text-xs text-slate-300">Centro Fashion</p>
               </div>
             </div>
-
-            <Link
-              href="/admin"
-              className="flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/10"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              Admin
-            </Link>
           </div>
 
           {/* 3-Step Indicator */}

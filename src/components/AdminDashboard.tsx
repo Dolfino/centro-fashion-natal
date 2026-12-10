@@ -498,7 +498,7 @@ export function AdminDashboard() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-[#1C243C] px-4 py-8">
         <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
-          <div className="mb-5 flex items-center gap-3">
+          <div className="mb-4 flex items-center gap-3">
             <BrandMark className="h-9 w-9 text-[#1C243C]" />
             <div>
               <h1 className="text-lg font-extrabold text-[#1C243C]">
@@ -508,6 +508,11 @@ export function AdminDashboard() {
                 Centro Fashion · Triagem e Gestão
               </p>
             </div>
+          </div>
+
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>Acesso restrito à equipe do Centro Fashion</span>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -546,13 +551,13 @@ export function AdminDashboard() {
             </button>
           </form>
 
-          <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+          <div className="mt-5 border-t border-slate-100 pt-4">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1C243C]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-[#1C243C] transition hover:bg-slate-100"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Voltar para cadastro do participante
+              <ArrowLeft className="h-4 w-4 text-[#D42E68]" />
+              É cliente? Voltar para o cadastro da campanha
             </Link>
           </div>
         </div>
