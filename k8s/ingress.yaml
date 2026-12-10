@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: centro-fashion-natal
+  namespace: business
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: natal.qez.com.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: centro-fashion-natal
+                port:
+                  number: 3000
+  tls:
+    - hosts:
+        - natal.qez.com.br
+      secretName: natal-qez-com-br-tls

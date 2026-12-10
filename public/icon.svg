@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#1C243C"/>
+  <g transform="translate(64 64) scale(8)">
+    <path
+      d="M 38.94 11.46 A 19.5 19.5 0 1 0 38.94 36.54"
+      stroke="#FFFFFF"
+      stroke-width="3.4"
+      stroke-linecap="round"
+    />
+    <path
+      d="M 36.97 18.22 A 14.2 14.2 0 1 0 31.53 36.04"
+      stroke="#EC0077"
+      stroke-width="3.4"
+      stroke-linecap="round"
+    />
+    <path
+      d="M 29.23 16.80 A 8.9 8.9 0 1 0 31.38 28.98"
+      stroke="#FFFFFF"
+      stroke-width="3.4"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>

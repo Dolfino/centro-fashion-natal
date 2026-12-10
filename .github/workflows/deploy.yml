@@ -1,0 +1,191 @@
+name: CI/CD — Centro Fashion Campanha de Natal
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: ghcr.io/dolfino/centro-fashion-natal
+
+jobs:
+  ci:
+    name: Testes & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: Run tests
+        run: npm test
+
+      - name: Typecheck & Next.js build
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+        run: npm run build
+
+  deploy:
+    name: Build Docker & Deploy K3s
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      - name: Deploy manifests to K3s VPS via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            kubectl apply -f - << 'K8S_MANIFEST'
+            apiVersion: v1
+            kind: PersistentVolumeClaim
+            metadata:
+              name: centro-fashion-natal-uploads
+              namespace: business
+            spec:
+              accessModes:
+                - ReadWriteOnce
+              storageClassName: local-path
+              resources:
+                requests:
+                  storage: 5Gi
+            ---
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: centro-fashion-natal
+              namespace: business
+              labels:
+                app: centro-fashion-natal
+            spec:
+              replicas: 1
+              strategy:
+                type: Recreate
+              selector:
+                matchLabels:
+                  app: centro-fashion-natal
+              template:
+                metadata:
+                  labels:
+                    app: centro-fashion-natal
+                spec:
+                  securityContext:
+                    fsGroup: 1001
+                  imagePullSecrets:
+                    - name: ghcr-secret
+                  containers:
+                    - name: web
+                      image: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+                      imagePullPolicy: Always
+                      ports:
+                        - containerPort: 3000
+                      envFrom:
+                        - secretRef:
+                            name: centro-fashion-natal-secret
+                      env:
+                        - name: UPLOAD_DIR
+                          value: /app/uploads/natal
+                      volumeMounts:
+                        - name: uploads
+                          mountPath: /app/uploads/natal
+                      readinessProbe:
+                        httpGet:
+                          path: /api/health
+                          port: 3000
+                        initialDelaySeconds: 10
+                        periodSeconds: 10
+                      livenessProbe:
+                        httpGet:
+                          path: /
+                          port: 3000
+                        initialDelaySeconds: 20
+                        periodSeconds: 20
+                      resources:
+                        requests:
+                          cpu: 100m
+                          memory: 256Mi
+                        limits:
+                          cpu: 500m
+                          memory: 512Mi
+                  volumes:
+                    - name: uploads
+                      persistentVolumeClaim:
+                        claimName: centro-fashion-natal-uploads
+            ---
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: centro-fashion-natal
+              namespace: business
+              labels:
+                app: centro-fashion-natal
+            spec:
+              selector:
+                app: centro-fashion-natal
+              ports:
+                - name: http
+                  port: 3000
+                  targetPort: 3000
+              type: ClusterIP
+            ---
+            apiVersion: networking.k8s.io/v1
+            kind: Ingress
+            metadata:
+              name: centro-fashion-natal
+              namespace: business
+              annotations:
+                cert-manager.io/cluster-issuer: letsencrypt-prod
+            spec:
+              ingressClassName: traefik
+              rules:
+                - host: natal.qez.com.br
+                  http:
+                    paths:
+                      - path: /
+                        pathType: Prefix
+                        backend:
+                          service:
+                            name: centro-fashion-natal
+                            port:
+                              number: 3000
+              tls:
+                - hosts:
+                    - natal.qez.com.br
+                  secretName: natal-qez-com-br-tls
+            K8S_MANIFEST
+            kubectl rollout status deployment/centro-fashion-natal -n business --timeout=180s

@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Sector {
+  ROXO
+  BRANCO
+  AMARELO
+  VERDE
+  AZUL
+}
+
+enum RegistrationStatus {
+  PENDENTE
+  APROVADO
+  RECUSADO
+}
+
+enum PaymentMethod {
+  CARTAO
+  PIX
+  DINHEIRO
+}
+
+enum GiftMovementType {
+  ENTRADA
+  AJUSTE
+  ENTREGA
+  ESTORNO
+}
+
+model Registration {
+  id                  String                @id @default(cuid())
+  code                String                @unique
+  fullName            String                @default("")
+  cpf                 String                @unique
+  phone               String                @default("")
+  email               String                @default("")
+  addressStreet       String                @default("")
+  addressNumber       String                @default("")
+  addressComplement   String?
+  addressNeighborhood String                @default("")
+  addressCity         String                @default("")
+  totalValueCents     Int                   @default(0)
+  voucherImagePath    String?
+  documentImagePath   String
+  lgpdAccepted        Boolean               @default(true)
+  lgpdAcceptedAt      DateTime              @default(now())
+  status              RegistrationStatus    @default(PENDENTE)
+  sector              Sector?
+  street              String?
+  boxNumber           String?
+  purchaseDate        DateTime?
+  purchaseValueCents  Int?
+  reviewNotes         String?
+  reviewedAt          DateTime?
+  giftDeliveredAt     DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  vouchers            RegistrationVoucher[]
+  giftMovements       GiftStockMovement[]
+
+  @@index([status])
+  @@index([sector])
+  @@index([createdAt])
+}
+
+model RegistrationVoucher {
+  id               String         @id @default(cuid())
+  registrationId   String
+  registration     Registration   @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  imagePath        String
+  receiptImagePath String?
+  paymentMethod    PaymentMethod?
+  valueCents       Int
+  storeName        String?
+  sector           Sector?
+  street           String?
+  boxNumber        String?
+  purchaseDate     DateTime?
+  createdAt        DateTime       @default(now())
+
+  @@index([registrationId])
+  @@index([sector])
+}
+
+model GiftStock {
+  id             String   @id @default("default")
+  name           String   @default("Brinde Campanha de Natal")
+  availableQty   Int      @default(0)
+  totalDelivered Int      @default(0)
+  updatedAt      DateTime @updatedAt
+}
+
+model GiftStockMovement {
+  id             String           @id @default(cuid())
+  type           GiftMovementType
+  delta          Int
+  balanceAfter   Int
+  reason         String?
+  actorRole      String           @default("admin")
+  registrationId String?
+  registration   Registration?    @relation(fields: [registrationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+
+  @@index([createdAt])
+  @@index([registrationId])
+}

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: centro-fashion-natal
+  namespace: business
+  labels:
+    app: centro-fashion-natal
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: centro-fashion-natal
+  template:
+    metadata:
+      labels:
+        app: centro-fashion-natal
+    spec:
+      securityContext:
+        fsGroup: 1001
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: web
+          image: ghcr.io/dolfino/centro-fashion-natal:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: centro-fashion-natal-secret
+          env:
+            - name: UPLOAD_DIR
+              value: /app/uploads/natal
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/uploads/natal
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: centro-fashion-natal-uploads

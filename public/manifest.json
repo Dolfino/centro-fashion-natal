@@ -1,0 +1,18 @@
+{
+  "name": "Centro Fashion — Campanha de Natal",
+  "short_name": "CF Natal",
+  "description": "Cadastro digital de participação na Campanha de Natal do Centro Fashion mediante envio do vale-troca e documento com foto.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1C243C",
+  "theme_color": "#1C243C",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
