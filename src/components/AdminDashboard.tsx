@@ -27,6 +27,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { BrandMark } from "./BrandMark";
+import { AnalyticsPanel } from "./AnalyticsPanel";
 import type { UserRole } from "@/lib/auth";
 import {
   GIFT_MOVEMENT_META,
@@ -162,6 +163,7 @@ export function AdminDashboard() {
 
   const [tab, setTab] = useState<Tab>("registrations");
   const [loading, setLoading] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [stats, setStats] = useState<StatsResponse | null>(null);
@@ -249,6 +251,7 @@ export function AdminDashboard() {
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
+    setRefreshNonce((n) => n + 1);
     try {
       await Promise.all([fetchStats(), fetchRegistrations(), fetchGiftStock()]);
     } finally {
@@ -570,7 +573,7 @@ export function AdminDashboard() {
   return (
     <div className="min-h-dvh bg-[#F4F5F8] pb-12">
       {/* Header */}
-      <header className="border-b border-white/10 bg-[#1C243C] text-white">
+      <header className="border-b border-white/10 bg-[#1C243C] text-white print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex items-center gap-3">
             <BrandMark className="h-8 w-8 text-white" />
@@ -700,7 +703,7 @@ export function AdminDashboard() {
 
       <main className="mx-auto max-w-6xl px-4 pt-6">
         {feedback && (
-          <div className="mb-4 flex items-center justify-between rounded-xl border border-[#1C243C]/15 bg-white px-4 py-3 text-sm font-medium text-[#1C243C] shadow-xs">
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-[#1C243C]/15 bg-white px-4 py-3 text-sm font-medium text-[#1C243C] shadow-xs print:hidden">
             <span>{feedback}</span>
             <button
               type="button"
@@ -958,69 +961,12 @@ export function AdminDashboard() {
           </div>
         )}
 
-        {/* TAB 2: OVERVIEW BY SECTOR (Admin Only) */}
-        {isAdmin && tab === "overview" && stats && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h2 className="mb-4 text-sm font-extrabold text-[#1C243C]">
-                Vales Conferidos por Setor
-              </h2>
-              <div className="space-y-2.5">
-                {(stats.bySector ?? []).map((row) => {
-                  const meta = SECTORS[row.sector];
-                  return (
-                    <div
-                      key={row.sector}
-                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="h-4 w-4 rounded-full border border-black/15"
-                          style={{ backgroundColor: meta.swatch }}
-                        />
-                        <span className="text-sm font-bold text-[#1C243C]">
-                          Setor {meta.label}
-                        </span>
-                      </div>
-                      <div className="text-right tabular-nums">
-                        <span className="text-sm font-extrabold text-[#1C243C]">
-                          {formatCentsToBrl(row.totalValueCents)}
-                        </span>
-                        <span className="ml-2 text-xs text-slate-500">
-                          ({row.count} {row.count === 1 ? "vale" : "vales"})
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-700" />
-                <h2 className="text-sm font-extrabold text-[#1C243C]">
-                  Conformidade LGPD &amp; Segurança
-                </h2>
-              </div>
-              <ul className="space-y-2.5 text-xs leading-relaxed text-slate-600">
-                <li className="rounded-xl bg-slate-50 p-3">
-                  Todos os cadastros registram timestamp explícito de aceite do
-                  Aviso de Privacidade antes do envio das imagens.
-                </li>
-                <li className="rounded-xl bg-slate-50 p-3">
-                  As fotos dos vales-troca e do documento oficial ficam fora da
-                  pasta pública e são servidas exclusivamente mediante sessão
-                  administrativa autenticada.
-                </li>
-                <li className="rounded-xl bg-slate-50 p-3">
-                  A exclusão de um cadastro na aba de triagem remove
-                  simultaneamente o registro no PostgreSQL e todos os arquivos
-                  de imagem do volume persistente.
-                </li>
-              </ul>
-            </section>
-          </div>
+        {/* TAB 2: OVERVIEW & ANALYTICS (Admin Only) */}
+        {isAdmin && tab === "overview" && (
+          <AnalyticsPanel
+            refreshNonce={refreshNonce}
+            onUnauthorized={clearSession}
+          />
         )}
 
         {/* TAB 3: GIFT STOCK MANAGEMENT (Admin Only) */}
