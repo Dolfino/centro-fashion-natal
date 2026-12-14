@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
       id: r.id,
       code: r.code,
       fullName: r.fullName,
-      cpf: formatCpfInput(r.cpf),
+      cpf: /^\d{11}$/.test(r.cpf) ? formatCpfInput(r.cpf) : r.cpf,
       cpfDigits: r.cpf,
       phone: r.phone,
       email: r.email,

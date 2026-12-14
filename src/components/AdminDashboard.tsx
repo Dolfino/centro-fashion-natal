@@ -131,6 +131,7 @@ interface VoucherEditState {
   boxNumber: string;
   purchaseDate: string;
   paymentMethod: PaymentMethodValue | "";
+  hasImage: boolean;
   hasReceiptImage: boolean;
 }
 
@@ -319,6 +320,7 @@ export function AdminDashboard() {
         boxNumber: v.boxNumber ?? "",
         purchaseDate: v.purchaseDate ?? "",
         paymentMethod: v.paymentMethod ?? "",
+        hasImage: v.hasImage,
         hasReceiptImage: v.hasReceiptImage,
       }))
     );
@@ -1332,21 +1334,30 @@ export function AdminDashboard() {
                     <span className="text-xs font-bold text-[#1C243C]">
                       Documento Oficial com Foto
                     </span>
-                    <a
-                      href={`/api/registrations/${reviewing.id}/image?type=document`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D42E68] hover:underline"
-                    >
-                      Abrir original
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {reviewing.hasDocumentImage && (
+                      <a
+                        href={`/api/registrations/${reviewing.id}/image?type=document`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D42E68] hover:underline"
+                      >
+                        Abrir original
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                   </div>
-                  <img
-                    src={`/api/registrations/${reviewing.id}/image?type=document`}
-                    alt={`Documento ${reviewing.code}`}
-                    className="max-h-56 w-full rounded-lg border border-slate-200 bg-white object-contain"
-                  />
+                  {reviewing.hasDocumentImage ? (
+                    <img
+                      src={`/api/registrations/${reviewing.id}/image?type=document`}
+                      alt={`Documento ${reviewing.code}`}
+                      className="max-h-56 w-full rounded-lg border border-slate-200 bg-white object-contain"
+                    />
+                  ) : (
+                    <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-8 text-center text-xs text-slate-500">
+                      Cadastro manual (contingência papel) — sem foto de
+                      documento.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1355,6 +1366,13 @@ export function AdminDashboard() {
                 <h3 className="text-sm font-extrabold text-[#1C243C]">
                   Conferência dos vales-troca ({editVouchers.length})
                 </h3>
+
+                {editVouchers.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
+                    Nenhum vale detalhado neste cadastro (ficha sem valor
+                    informado).
+                  </p>
+                )}
 
                 {editVouchers.map((ev, idx) => (
                   <div
@@ -1368,21 +1386,30 @@ export function AdminDashboard() {
                           <span className="text-xs font-bold text-[#1C243C]">
                             Vale-Troca #{idx + 1}
                           </span>
-                          <a
-                            href={`/api/registrations/${reviewing.id}/image?type=voucher&voucherId=${ev.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D42E68] hover:underline"
-                          >
-                            Abrir original
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
+                          {ev.hasImage && (
+                            <a
+                              href={`/api/registrations/${reviewing.id}/image?type=voucher&voucherId=${ev.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D42E68] hover:underline"
+                            >
+                              Abrir original
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
                         </div>
-                        <img
-                          src={`/api/registrations/${reviewing.id}/image?type=voucher&voucherId=${ev.id}`}
-                          alt={`Vale-troca #${idx + 1} ${reviewing.code}`}
-                          className="max-h-56 w-full rounded-lg border border-slate-200 bg-white object-contain"
-                        />
+                        {ev.hasImage ? (
+                          <img
+                            src={`/api/registrations/${reviewing.id}/image?type=voucher&voucherId=${ev.id}`}
+                            alt={`Vale-troca #${idx + 1} ${reviewing.code}`}
+                            className="max-h-56 w-full rounded-lg border border-slate-200 bg-white object-contain"
+                          />
+                        ) : (
+                          <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-6 text-center text-[11px] text-slate-500">
+                            Cadastro manual (contingência papel) — sem foto do
+                            vale.
+                          </p>
+                        )}
                       </div>
 
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">

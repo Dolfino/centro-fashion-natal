@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
         r.code,
         STATUS_META[r.status].label,
         r.fullName,
-        formatCpfInput(r.cpf),
+        /^\d{11}$/.test(r.cpf) ? formatCpfInput(r.cpf) : r.cpf,
         r.phone,
         r.email,
         r.addressStreet,
