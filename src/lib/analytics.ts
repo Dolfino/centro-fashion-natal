@@ -88,6 +88,7 @@ export interface AnalyticsSummary {
   }[];
   topStreets: {
     name: string;
+    sector: SectorValue | null;
     count: number;
     totalValueCents: number;
   }[];
@@ -347,7 +348,15 @@ export function buildCampaignAnalytics(
   >(SECTOR_LIST.map((s) => [s.value, { count: 0, totalValueCents: 0 }]));
 
   const storeBuckets = new Map<string, BucketEntry>();
-  const streetBuckets = new Map<string, BucketEntry>();
+  const streetBuckets = new Map<
+    string,
+    {
+      name: string;
+      sector: SectorValue | null;
+      count: number;
+      totalValueCents: number;
+    }
+  >();
   const cityBuckets = new Map<string, BucketEntry>();
   const neighborhoodBuckets = new Map<string, BucketEntry>();
   let cityTotal = 0;
@@ -440,11 +449,19 @@ export function buildCampaignAnalytics(
         addBucket(storeBuckets, normalizeEntityName(v.storeName), v.valueCents);
         if (v.street && v.street.trim()) {
           const cleanStreet = v.street.trim();
-          addBucket(
-            streetBuckets,
-            { key: cleanStreet.toLowerCase(), display: cleanStreet },
-            v.valueCents
-          );
+          const streetKey = `${v.sector ?? "NONE"}::${cleanStreet.toLowerCase()}`;
+          let stEntry = streetBuckets.get(streetKey);
+          if (!stEntry) {
+            stEntry = {
+              name: cleanStreet,
+              sector: v.sector,
+              count: 0,
+              totalValueCents: 0,
+            };
+            streetBuckets.set(streetKey, stEntry);
+          }
+          stEntry.count += 1;
+          stEntry.totalValueCents += v.valueCents;
         }
       }
     }
@@ -529,7 +546,8 @@ export function buildCampaignAnalytics(
     .sort((a, b) => b.totalValueCents - a.totalValueCents)
     .slice(0, 10)
     .map((entry) => ({
-      name: pickBestDisplay(entry.displayCounts),
+      name: entry.name,
+      sector: entry.sector,
       count: entry.count,
       totalValueCents: entry.totalValueCents,
     }));

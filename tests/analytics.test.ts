@@ -178,4 +178,60 @@ describe("buildCampaignAnalytics", () => {
     expect(summary.stockForecast.recent3DayAvgPerDay).toBe(1.5);
     expect(summary.stockForecast.estimatedDaysRemaining).toBe(20);
   });
+
+  it("separates identical street names across different sectors in topStreets", () => {
+    const summary = buildCampaignAnalytics(
+      [
+        {
+          code: "NAT-S1",
+          status: "APROVADO",
+          totalValueCents: 30_000,
+          addressCity: "Fortaleza",
+          addressNeighborhood: "Centro",
+          createdAt: new Date("2026-12-14T15:00:00.000Z"),
+          vouchers: [
+            {
+              valueCents: 30_000,
+              storeName: "Loja A",
+              sector: "AMARELO",
+              street: "Rua Major Facundo (RMFC)",
+              paymentMethod: "PIX",
+            },
+          ],
+        },
+        {
+          code: "NAT-S2",
+          status: "APROVADO",
+          totalValueCents: 45_000,
+          addressCity: "Fortaleza",
+          addressNeighborhood: "Centro",
+          createdAt: new Date("2026-12-14T16:00:00.000Z"),
+          vouchers: [
+            {
+              valueCents: 45_000,
+              storeName: "Loja B",
+              sector: "AZUL",
+              street: "Rua Major Facundo (RMFC)",
+              paymentMethod: "CARTAO",
+            },
+          ],
+        },
+      ],
+      { name: "Brinde", availableQty: 100, totalDelivered: 2 }
+    );
+
+    expect(summary.topStreets).toHaveLength(2);
+    expect(summary.topStreets[0]).toEqual({
+      name: "Rua Major Facundo (RMFC)",
+      sector: "AZUL",
+      count: 1,
+      totalValueCents: 45_000,
+    });
+    expect(summary.topStreets[1]).toEqual({
+      name: "Rua Major Facundo (RMFC)",
+      sector: "AMARELO",
+      count: 1,
+      totalValueCents: 30_000,
+    });
+  });
 });

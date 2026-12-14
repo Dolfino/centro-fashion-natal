@@ -706,11 +706,38 @@ export function AnalyticsPanel({
                         4,
                         Math.round((st.totalValueCents / maxStreetValue) * 100)
                       );
+                      const sectorMeta = st.sector ? SECTORS[st.sector] : null;
+                      const barColor = sectorMeta
+                        ? st.sector === "BRANCO"
+                          ? "#64748B"
+                          : sectorMeta.swatch
+                        : "#C9972B";
                       return (
-                        <div key={st.name} className="space-y-1">
+                        <div
+                          key={`${st.sector ?? "NONE"}-${st.name}`}
+                          className="space-y-1"
+                        >
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="truncate font-bold text-[#1C243C]">
-                              {idx + 1}. {st.name}
+                            <span className="flex min-w-0 items-center gap-1.5 font-bold text-[#1C243C]">
+                              <span className="truncate">
+                                {idx + 1}. {st.name}
+                              </span>
+                              {sectorMeta && (
+                                <span
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold"
+                                  style={{
+                                    backgroundColor: sectorMeta.bg,
+                                    color: sectorMeta.text,
+                                    borderColor: sectorMeta.border,
+                                  }}
+                                >
+                                  <span
+                                    className="h-2 w-2 rounded-full border border-black/15"
+                                    style={{ backgroundColor: sectorMeta.swatch }}
+                                  />
+                                  {sectorMeta.label}
+                                </span>
+                              )}
                             </span>
                             <span className="shrink-0 tabular-nums font-extrabold text-[#1C243C]">
                               {formatCentsToBrl(st.totalValueCents)}{" "}
@@ -721,8 +748,11 @@ export function AnalyticsPanel({
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                             <div
-                              className="h-full rounded-full bg-[#C9972B]"
-                              style={{ width: `${pct}%` }}
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: barColor,
+                              }}
                             />
                           </div>
                         </div>
