@@ -130,11 +130,9 @@ export const voucherSubmissionSchema = z
     image: z
       .string()
       .trim()
-      .min(1, "Anexe ou tire a foto do vale-troca")
-      .refine(
-        (v) => IMAGE_DATA_URL_REGEX.test(v),
-        "Formato da foto do vale-troca inválido (use JPG, PNG ou WebP)"
-      ),
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
     paymentMethod: z.enum(PAYMENT_METHOD_VALUES, {
       errorMap: () => ({ message: "Selecione a forma de pagamento" }),
     }),
@@ -159,17 +157,12 @@ export const voucherSubmissionSchema = z
         message: "A rua selecionada não pertence ao setor informado",
       });
     }
-    if (voucher.paymentMethod === "CARTAO" && !voucher.receiptImage) {
+    if (voucher.image && !IMAGE_DATA_URL_REGEX.test(voucher.image)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["receiptImage"],
-        message: "Anexe ou tire a foto do comprovante da maquininha de cartão",
-      });
-    } else if (voucher.paymentMethod === "PIX" && !voucher.receiptImage) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["receiptImage"],
-        message: "Anexe ou tire o print ou foto do comprovante PIX",
+        path: ["image"],
+        message:
+          "Formato da foto do vale-troca inválido (use JPG, PNG ou WebP)",
       });
     }
     if (
@@ -245,9 +238,11 @@ export const createRegistrationSchema = z
     documentImage: z
       .string()
       .trim()
-      .min(1, "Anexe ou tire a foto do documento oficial com foto")
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null))
       .refine(
-        (v) => IMAGE_DATA_URL_REGEX.test(v),
+        (v) => v == null || IMAGE_DATA_URL_REGEX.test(v),
         "Formato da foto do documento inválido (use JPG, PNG ou WebP)"
       ),
     lgpdAccepted: z.literal(true, {

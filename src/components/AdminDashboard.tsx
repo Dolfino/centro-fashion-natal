@@ -1300,8 +1300,9 @@ export function AdminDashboard() {
                     />
                   ) : (
                     <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-8 text-center text-xs text-slate-500">
-                      Cadastro manual (contingência papel) — sem foto de
-                      documento.
+                      {reviewing.code.startsWith("PAP-")
+                        ? "Cadastro manual (contingência papel) — sem foto de documento."
+                        : "Sem foto anexada (conferência presencial no posto de troca)."}
                     </p>
                   )}
                 </div>
@@ -1352,8 +1353,9 @@ export function AdminDashboard() {
                           />
                         ) : (
                           <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-6 text-center text-[11px] text-slate-500">
-                            Cadastro manual (contingência papel) — sem foto do
-                            vale.
+                            {reviewing.code.startsWith("PAP-")
+                              ? "Cadastro manual (contingência papel) — sem foto do vale."
+                              : "Sem foto do vale anexada (conferência presencial no posto de troca)."}
                           </p>
                         )}
                       </div>

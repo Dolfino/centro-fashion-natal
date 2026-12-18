@@ -201,8 +201,11 @@ export async function POST(request: NextRequest) {
 
     try {
       for (const voucher of parsed.data.vouchers) {
-        const imgPath = await saveImageDataUrl(voucher.image, code, "voucher");
-        savedFiles.push(imgPath);
+        let imgPath = "";
+        if (voucher.image) {
+          imgPath = await saveImageDataUrl(voucher.image, code, "voucher");
+          savedFiles.push(imgPath);
+        }
         let receiptImagePath: string | null = null;
         if (voucher.receiptImage) {
           receiptImagePath = await saveImageDataUrl(
@@ -225,12 +228,14 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      documentImagePath = await saveImageDataUrl(
-        parsed.data.documentImage,
-        code,
-        "document"
-      );
-      savedFiles.push(documentImagePath);
+      if (parsed.data.documentImage) {
+        documentImagePath = await saveImageDataUrl(
+          parsed.data.documentImage,
+          code,
+          "document"
+        );
+        savedFiles.push(documentImagePath);
+      }
     } catch (imgError) {
       await Promise.all(savedFiles.map((f) => deleteImageFile(f)));
       const msg =
@@ -258,7 +263,8 @@ export async function POST(request: NextRequest) {
         addressNeighborhood: parsed.data.addressNeighborhood,
         addressCity: parsed.data.addressCity,
         totalValueCents,
-        voucherImagePath: voucherRecords[0]?.imagePath ?? null,
+        voucherImagePath:
+          voucherRecords.find((v) => v.imagePath)?.imagePath ?? null,
         documentImagePath,
         lgpdAccepted: true,
         lgpdAcceptedAt: new Date(),

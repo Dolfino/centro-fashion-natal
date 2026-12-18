@@ -151,66 +151,45 @@ describe("createRegistrationSchema", () => {
     ).toBe(false);
   });
 
-  it("enforces conditional receipt image based on paymentMethod", () => {
-    // CARTAO without receipt -> rejected
+  it("accepts registrations without photos across all payment methods and rejects malformed image payloads", () => {
+    for (const paymentMethod of ["CARTAO", "PIX", "DINHEIRO"] as const) {
+      expect(
+        createRegistrationSchema.safeParse({
+          ...VALID_BASE_PAYLOAD,
+          documentImage: null,
+          vouchers: [
+            {
+              ...VALID_VOUCHER_1,
+              image: null,
+              paymentMethod,
+              receiptImage: null,
+              valueCents: 25_000,
+            },
+          ],
+        }).success
+      ).toBe(true);
+    }
+
+    expect(
+      createRegistrationSchema.safeParse({
+        ...VALID_BASE_PAYLOAD,
+        documentImage: "not-a-data-url",
+        vouchers: [{ ...VALID_VOUCHER_1, valueCents: 25_000 }],
+      }).success
+    ).toBe(false);
+
     expect(
       createRegistrationSchema.safeParse({
         ...VALID_BASE_PAYLOAD,
         vouchers: [
           {
             ...VALID_VOUCHER_1,
-            paymentMethod: "CARTAO",
-            receiptImage: null,
+            image: "not-a-data-url",
             valueCents: 25_000,
           },
         ],
       }).success
     ).toBe(false);
-
-    // PIX without receipt -> rejected
-    expect(
-      createRegistrationSchema.safeParse({
-        ...VALID_BASE_PAYLOAD,
-        vouchers: [
-          {
-            ...VALID_VOUCHER_1,
-            paymentMethod: "PIX",
-            receiptImage: null,
-            valueCents: 25_000,
-          },
-        ],
-      }).success
-    ).toBe(false);
-
-    // DINHEIRO without receipt -> accepted
-    expect(
-      createRegistrationSchema.safeParse({
-        ...VALID_BASE_PAYLOAD,
-        vouchers: [
-          {
-            ...VALID_VOUCHER_1,
-            paymentMethod: "DINHEIRO",
-            receiptImage: null,
-            valueCents: 25_000,
-          },
-        ],
-      }).success
-    ).toBe(true);
-
-    // DINHEIRO with valid receipt -> accepted
-    expect(
-      createRegistrationSchema.safeParse({
-        ...VALID_BASE_PAYLOAD,
-        vouchers: [
-          {
-            ...VALID_VOUCHER_1,
-            paymentMethod: "DINHEIRO",
-            receiptImage: SAMPLE_DATA_URL,
-            valueCents: 25_000,
-          },
-        ],
-      }).success
-    ).toBe(true);
   });
 });
 

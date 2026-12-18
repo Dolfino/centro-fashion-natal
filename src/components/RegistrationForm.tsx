@@ -3,13 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
-  Camera,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  FileBadge2,
-  ImagePlus,
   MapPin,
   Plus,
   RefreshCw,
@@ -45,11 +41,6 @@ import {
 
 type Step = "form" | "review" | "success";
 
-interface ImageDraft {
-  dataUrl: string;
-  sizeKb: number;
-}
-
 interface VoucherDraft {
   localId: string;
   storeName: string;
@@ -57,12 +48,8 @@ interface VoucherDraft {
   street: string;
   boxNumber: string;
   purchaseDate: string;
-  photo: ImageDraft | null;
   paymentMethod: PaymentMethodValue | "";
-  receiptPhoto: ImageDraft | null;
   valueRaw: string;
-  compressing: boolean;
-  compressingReceipt: boolean;
 }
 
 interface RegistrationConfirmation {
@@ -90,47 +77,9 @@ function createEmptyVoucher(localId: string): VoucherDraft {
     street: "",
     boxNumber: "",
     purchaseDate: getTodayIso(),
-    photo: null,
     paymentMethod: "",
-    receiptPhoto: null,
     valueRaw: "",
-    compressing: false,
-    compressingReceipt: false,
   };
-}
-
-async function compressImageToDataUrl(file: File): Promise<ImageDraft> {
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () =>
-        reject(new Error("Não foi possível ler a imagem selecionada."));
-      el.src = objectUrl;
-    });
-
-    const maxSide = 1400;
-    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-    const width = Math.max(1, Math.round(img.width * scale));
-    const height = Math.max(1, Math.round(img.height * scale));
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Falha ao processar a foto no navegador.");
-    }
-
-    ctx.drawImage(img, 0, 0, width, height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
-    const base64Length = dataUrl.split(",")[1]?.length ?? 0;
-    const sizeKb = Math.max(1, Math.round((base64Length * 3) / 4 / 1024));
-    return { dataUrl, sizeKb };
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 function formatDateTimePtBr(iso: string): string {
@@ -166,31 +115,15 @@ export function RegistrationForm() {
     createEmptyVoucher("voucher-1"),
   ]);
 
-  // Official ID document photo + LGPD
-  const [documentPhoto, setDocumentPhoto] = useState<ImageDraft | null>(null);
-  const [compressingDoc, setCompressingDoc] = useState(false);
+  // LGPD
   const [lgpdAccepted, setLgpdAccepted] = useState(false);
 
   // Modals & errors
-  const [zoomedImage, setZoomedImage] = useState<{
-    title: string;
-    src: string;
-  } | null>(null);
   const [showLgpdModal, setShowLgpdModal] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] =
     useState<RegistrationConfirmation | null>(null);
-
-  // Hidden file input refs
-  const activeVoucherIdRef = useRef<string>("voucher-1");
-  const activeReceiptVoucherIdRef = useRef<string>("voucher-1");
-  const voucherCameraRef = useRef<HTMLInputElement>(null);
-  const voucherGalleryRef = useRef<HTMLInputElement>(null);
-  const receiptCameraRef = useRef<HTMLInputElement>(null);
-  const receiptGalleryRef = useRef<HTMLInputElement>(null);
-  const documentCameraRef = useRef<HTMLInputElement>(null);
-  const documentGalleryRef = useRef<HTMLInputElement>(null);
 
   const cpfDigits = normalizeCpf(cpf);
   const cpfComplete = cpfDigits.length === 11;
@@ -244,9 +177,6 @@ export function RegistrationForm() {
     100,
     Math.round((totalValueCents / MIN_CAMPAIGN_VALUE_CENTS) * 100)
   );
-  const anyCompressing =
-    compressingDoc ||
-    vouchers.some((v) => v.compressing || v.compressingReceipt);
 
   function updateVoucher(localId: string, patch: Partial<VoucherDraft>) {
     setVouchers((prev) =>
@@ -275,101 +205,6 @@ export function RegistrationForm() {
     setVouchers((prev) =>
       prev.length > 1 ? prev.filter((v) => v.localId !== localId) : prev
     );
-  }
-
-  function triggerVoucherPicker(
-    localId: string,
-    source: "camera" | "gallery"
-  ) {
-    activeVoucherIdRef.current = localId;
-    if (source === "camera") voucherCameraRef.current?.click();
-    else voucherGalleryRef.current?.click();
-  }
-
-  function triggerReceiptPicker(
-    localId: string,
-    source: "camera" | "gallery"
-  ) {
-    activeReceiptVoucherIdRef.current = localId;
-    if (source === "camera") receiptCameraRef.current?.click();
-    else receiptGalleryRef.current?.click();
-  }
-
-  function triggerDocumentPicker(source: "camera" | "gallery") {
-    if (source === "camera") documentCameraRef.current?.click();
-    else documentGalleryRef.current?.click();
-  }
-
-  async function handleVoucherFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    const targetId = activeVoucherIdRef.current;
-    if (!file) return;
-
-    setFormError(null);
-    updateVoucher(targetId, { compressing: true });
-    try {
-      const result = await compressImageToDataUrl(file);
-      updateVoucher(targetId, { photo: result, compressing: false });
-    } catch (err) {
-      updateVoucher(targetId, { compressing: false });
-      setFormError(
-        err instanceof Error ? err.message : "Erro ao processar a foto do vale."
-      );
-    } finally {
-      e.target.value = "";
-    }
-  }
-
-  async function handleReceiptFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    const targetId = activeReceiptVoucherIdRef.current;
-    if (!file) return;
-
-    setFormError(null);
-    updateVoucher(targetId, { compressingReceipt: true });
-    try {
-      const result = await compressImageToDataUrl(file);
-      updateVoucher(targetId, {
-        receiptPhoto: result,
-        compressingReceipt: false,
-      });
-    } catch (err) {
-      updateVoucher(targetId, { compressingReceipt: false });
-      setFormError(
-        err instanceof Error
-          ? err.message
-          : "Erro ao processar a foto do comprovante."
-      );
-    } finally {
-      e.target.value = "";
-    }
-  }
-
-  async function handleDocumentFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setFormError(null);
-    setCompressingDoc(true);
-    try {
-      const result = await compressImageToDataUrl(file);
-      setDocumentPhoto(result);
-    } catch (err) {
-      setFormError(
-        err instanceof Error
-          ? err.message
-          : "Erro ao processar a foto do documento."
-      );
-    } finally {
-      setCompressingDoc(false);
-      e.target.value = "";
-    }
   }
 
   function validateAndGetPreparedVouchers() {
@@ -405,12 +240,6 @@ export function RegistrationForm() {
       setFormError("Informe um endereço de e-mail válido.");
       return null;
     }
-    if (!documentPhoto) {
-      setFormError(
-        "Tire ou anexe a foto de um documento oficial com foto (RG ou CNH)."
-      );
-      return null;
-    }
     if (addressStreet.trim().length < 2) {
       setFormError("Informe a rua / logradouro do seu endereço.");
       return null;
@@ -434,7 +263,7 @@ export function RegistrationForm() {
       street: string;
       boxNumber: string;
       purchaseDate: string;
-      image: string;
+      image: string | null;
       paymentMethod: PaymentMethodValue;
       receiptImage: string | null;
       valueCents: number;
@@ -463,24 +292,8 @@ export function RegistrationForm() {
         setFormError(`${label}: informe a data da compra.`);
         return null;
       }
-      if (!v.photo) {
-        setFormError(`${label}: tire ou anexe a foto do vale-troca.`);
-        return null;
-      }
       if (!v.paymentMethod) {
         setFormError(`${label}: selecione a forma de pagamento.`);
-        return null;
-      }
-      if (v.paymentMethod === "CARTAO" && !v.receiptPhoto) {
-        setFormError(
-          `${label}: tire ou anexe a foto do comprovante da maquininha de cartão.`
-        );
-        return null;
-      }
-      if (v.paymentMethod === "PIX" && !v.receiptPhoto) {
-        setFormError(
-          `${label}: anexe ou tire o print/foto do comprovante PIX.`
-        );
         return null;
       }
       const cents = parseBrlToCents(v.valueRaw);
@@ -494,9 +307,9 @@ export function RegistrationForm() {
         street: v.street,
         boxNumber: v.boxNumber.trim(),
         purchaseDate: v.purchaseDate,
-        image: v.photo.dataUrl,
+        image: null,
         paymentMethod: v.paymentMethod,
-        receiptImage: v.receiptPhoto?.dataUrl ?? null,
+        receiptImage: null,
         valueCents: cents,
       });
     }
@@ -530,7 +343,7 @@ export function RegistrationForm() {
   async function handleSubmit() {
     setFormError(null);
     const preparedVouchers = validateAndGetPreparedVouchers();
-    if (!preparedVouchers || !documentPhoto) {
+    if (!preparedVouchers) {
       setStep("form");
       return;
     }
@@ -551,7 +364,7 @@ export function RegistrationForm() {
           addressNeighborhood: addressNeighborhood.trim(),
           addressCity: addressCity.trim(),
           vouchers: preparedVouchers,
-          documentImage: documentPhoto.dataUrl,
+          documentImage: null,
           lgpdAccepted: true,
         }),
       });
@@ -593,7 +406,6 @@ export function RegistrationForm() {
     setAddressCity("");
     nextVoucherIdRef.current = 2;
     setVouchers([createEmptyVoucher("voucher-1")]);
-    setDocumentPhoto(null);
     setLgpdAccepted(false);
     setFormError(null);
     setConfirmation(null);
@@ -605,59 +417,6 @@ export function RegistrationForm() {
 
   return (
     <div className="min-h-dvh pb-36">
-      {/* Hidden file inputs */}
-      <input
-        ref={voucherCameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleVoucherFileChange}
-        className="hidden"
-        aria-label="Tirar foto do vale-troca"
-      />
-      <input
-        ref={voucherGalleryRef}
-        type="file"
-        accept="image/*"
-        onChange={handleVoucherFileChange}
-        className="hidden"
-        aria-label="Selecionar foto do vale-troca da galeria"
-      />
-      <input
-        ref={receiptCameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleReceiptFileChange}
-        className="hidden"
-        aria-label="Tirar foto do comprovante da maquininha ou pagamento"
-      />
-      <input
-        ref={receiptGalleryRef}
-        type="file"
-        accept="image/*"
-        onChange={handleReceiptFileChange}
-        className="hidden"
-        aria-label="Selecionar foto do comprovante da galeria"
-      />
-      <input
-        ref={documentCameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleDocumentFileChange}
-        className="hidden"
-        aria-label="Tirar foto do documento oficial"
-      />
-      <input
-        ref={documentGalleryRef}
-        type="file"
-        accept="image/*"
-        onChange={handleDocumentFileChange}
-        className="hidden"
-        aria-label="Selecionar foto do documento oficial da galeria"
-      />
-
       {/* Sticky Header */}
       <header className="sticky top-0 z-20 border-b border-white/10 bg-[#1C243C] text-white">
         <div className="mx-auto max-w-lg px-4 py-3">
@@ -875,114 +634,12 @@ export function RegistrationForm() {
               </div>
             </section>
 
-            {/* Section 2: Documento Oficial */}
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
-              <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <FileBadge2 className="h-4 w-4 text-[#D42E68]" />
-                  <h2 className="text-sm font-bold text-[#1C243C]">
-                    2. Documento oficial com foto *
-                  </h2>
-                </div>
-                {documentPhoto && (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                    Anexada ({documentPhoto.sizeKb} KB)
-                  </span>
-                )}
-              </div>
-
-              <p className="mb-3 text-xs leading-relaxed text-slate-600">
-                Envie uma foto nítida do seu RG, CNH ou outro documento oficial
-                com foto para conferência da titularidade.
-              </p>
-
-              {compressingDoc ? (
-                <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-8 text-xs font-semibold text-slate-600">
-                  <RefreshCw className="h-4 w-4 animate-spin text-[#D42E68]" />
-                  Processando imagem...
-                </div>
-              ) : documentPhoto ? (
-                <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setZoomedImage({
-                        title: "Documento Oficial com Foto",
-                        src: documentPhoto.dataUrl,
-                      })
-                    }
-                    className="relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                  >
-                    <img
-                      src={documentPhoto.dataUrl}
-                      alt="Documento Oficial com Foto"
-                      className="h-44 w-full object-cover"
-                    />
-                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
-                      <Eye className="h-3.5 w-3.5" />
-                      Ampliar
-                    </span>
-                  </button>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => triggerDocumentPicker("camera")}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                    >
-                      <Camera className="h-3.5 w-3.5" />
-                      Nova foto
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerDocumentPicker("gallery")}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                    >
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      Galeria
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDocumentPhoto(null)}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remover
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => triggerDocumentPicker("camera")}
-                    className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#1C243C]/25 bg-slate-50 px-3 py-4 text-center transition hover:border-[#D42E68] hover:bg-pink-50/40"
-                  >
-                    <Camera className="h-6 w-6 text-[#D42E68]" />
-                    <span className="text-xs font-bold text-[#1C243C]">
-                      Usar câmera
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerDocumentPicker("gallery")}
-                    className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center transition hover:border-[#1C243C] hover:bg-slate-100/70"
-                  >
-                    <ImagePlus className="h-6 w-6 text-[#1C243C]" />
-                    <span className="text-xs font-bold text-[#1C243C]">
-                      Escolher foto
-                    </span>
-                  </button>
-                </div>
-              )}
-            </section>
-
-            {/* Section 3: Endereço completo */}
+            {/* Section 2: Endereço completo */}
             <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
               <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2.5">
                 <MapPin className="h-4 w-4 text-[#D42E68]" />
                 <h2 className="text-sm font-bold text-[#1C243C]">
-                  3. Endereço completo
+                  2. Endereço completo
                 </h2>
               </div>
 
@@ -1089,14 +746,14 @@ export function RegistrationForm() {
               </div>
             </section>
 
-            {/* Section 4: Vales-Troca */}
+            {/* Section 3: Vales-Troca */}
             <section className="space-y-3">
               <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Ticket className="h-4 w-4 text-[#B82520]" />
                     <h2 className="text-sm font-bold text-[#1C243C]">
-                      4. Vales-troca ({vouchers.length})
+                      3. Vales-troca ({vouchers.length})
                     </h2>
                   </div>
                   <span
@@ -1296,103 +953,7 @@ export function RegistrationForm() {
                     </div>
                   </div>
 
-                  {/* Foto do Vale-Troca */}
-                  <div className="mt-3.5 border-t border-slate-100 pt-3">
-                    <p className="mb-2 text-xs font-semibold text-slate-600">
-                      Foto do vale-troca *
-                    </p>
-                    {voucher.compressing ? (
-                      <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-8 text-xs font-semibold text-slate-600">
-                        <RefreshCw className="h-4 w-4 animate-spin text-[#D42E68]" />
-                        Processando imagem...
-                      </div>
-                    ) : voucher.photo ? (
-                      <div className="space-y-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            voucher.photo &&
-                            setZoomedImage({
-                              title: `Vale-Troca #${idx + 1}`,
-                              src: voucher.photo.dataUrl,
-                            })
-                          }
-                          className="relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                        >
-                          <img
-                            src={voucher.photo.dataUrl}
-                            alt={`Vale-Troca #${idx + 1}`}
-                            className="h-44 w-full object-cover"
-                          />
-                          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
-                            <Eye className="h-3.5 w-3.5" />
-                            Ampliar ({voucher.photo.sizeKb} KB)
-                          </span>
-                        </button>
-
-                        <div className="grid grid-cols-3 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              triggerVoucherPicker(voucher.localId, "camera")
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                          >
-                            <Camera className="h-3.5 w-3.5" />
-                            Nova foto
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              triggerVoucherPicker(voucher.localId, "gallery")
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                          >
-                            <ImagePlus className="h-3.5 w-3.5" />
-                            Galeria
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateVoucher(voucher.localId, { photo: null })
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remover
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            triggerVoucherPicker(voucher.localId, "camera")
-                          }
-                          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#1C243C]/25 bg-slate-50 px-3 py-4 text-center transition hover:border-[#D42E68] hover:bg-pink-50/40"
-                        >
-                          <Camera className="h-6 w-6 text-[#D42E68]" />
-                          <span className="text-xs font-bold text-[#1C243C]">
-                            Usar câmera
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            triggerVoucherPicker(voucher.localId, "gallery")
-                          }
-                          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center transition hover:border-[#1C243C] hover:bg-slate-100/70"
-                        >
-                          <ImagePlus className="h-6 w-6 text-[#1C243C]" />
-                          <span className="text-xs font-bold text-[#1C243C]">
-                            Escolher foto
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Campo de Forma de Pagamento + Comprovante */}
+                    {/* Campo de Forma de Pagamento */}
                     <div className="mt-3.5 border-t border-slate-100 pt-3">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-600">
                         Forma de pagamento *
@@ -1430,119 +991,9 @@ export function RegistrationForm() {
                           );
                         })}
                       </div>
-                      {voucher.paymentMethod && (
-                        <p className="mt-1.5 text-[11px] font-medium text-slate-500">
-                          {PAYMENT_METHOD_META[voucher.paymentMethod].helper}
-                        </p>
-                      )}
-
-                      <div className="mt-3">
-                        <p className="mb-2 text-xs font-semibold text-slate-600">
-                          {voucher.paymentMethod === "CARTAO"
-                            ? "Foto do comprovante da maquininha *"
-                            : voucher.paymentMethod === "PIX"
-                              ? "Print ou foto do comprovante PIX *"
-                              : voucher.paymentMethod === "DINHEIRO"
-                                ? "Comprovante / recibo da loja (opcional)"
-                                : "Foto do comprovante (maquininha / PIX)"}
-                        </p>
-
-                        {voucher.compressingReceipt ? (
-                          <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-8 text-xs font-semibold text-slate-600">
-                            <RefreshCw className="h-4 w-4 animate-spin text-[#D42E68]" />
-                            Processando imagem...
-                          </div>
-                        ) : voucher.receiptPhoto ? (
-                          <div className="space-y-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                voucher.receiptPhoto &&
-                                setZoomedImage({
-                                  title: `Comprovante — Vale-Troca #${idx + 1}`,
-                                  src: voucher.receiptPhoto.dataUrl,
-                                })
-                              }
-                              className="relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                            >
-                              <img
-                                src={voucher.receiptPhoto.dataUrl}
-                                alt={`Comprovante do Vale-Troca #${idx + 1}`}
-                                className="h-44 w-full object-cover"
-                              />
-                              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
-                                <Eye className="h-3.5 w-3.5" />
-                                Ampliar ({voucher.receiptPhoto.sizeKb} KB)
-                              </span>
-                            </button>
-
-                            <div className="grid grid-cols-3 gap-2">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  triggerReceiptPicker(voucher.localId, "camera")
-                                }
-                                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                              >
-                                <Camera className="h-3.5 w-3.5" />
-                                Nova foto
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  triggerReceiptPicker(voucher.localId, "gallery")
-                                }
-                                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                              >
-                                <ImagePlus className="h-3.5 w-3.5" />
-                                Galeria
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateVoucher(voucher.localId, {
-                                    receiptPhoto: null,
-                                  })
-                                }
-                                className="flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Remover
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                triggerReceiptPicker(voucher.localId, "camera")
-                              }
-                              className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#1C243C]/25 bg-slate-50 px-3 py-4 text-center transition hover:border-[#D42E68] hover:bg-pink-50/40"
-                            >
-                              <Camera className="h-6 w-6 text-[#D42E68]" />
-                              <span className="text-xs font-bold text-[#1C243C]">
-                                Usar câmera
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                triggerReceiptPicker(voucher.localId, "gallery")
-                              }
-                              className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center transition hover:border-[#1C243C] hover:bg-slate-100/70"
-                            >
-                              <ImagePlus className="h-6 w-6 text-[#1C243C]" />
-                              <span className="text-xs font-bold text-[#1C243C]">
-                                Escolher foto
-                              </span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
                     </div>
 
-                    {/* Campo de Valor logo após os anexos */}
+                    {/* Campo de Valor */}
                     <div className="mt-3 border-t border-slate-100 pt-3">
                       <label
                         htmlFor={`voucher-value-${voucher.localId}`}
@@ -1570,7 +1021,6 @@ export function RegistrationForm() {
                         />
                       </div>
                     </div>
-                  </div>
                 </div>
               ))}
 
@@ -1586,12 +1036,12 @@ export function RegistrationForm() {
               )}
             </section>
 
-            {/* Section 5: LGPD */}
+            {/* Section 4: LGPD */}
             <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
               <div className="mb-2.5 flex items-center gap-2 border-b border-slate-100 pb-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-700" />
                 <h2 className="text-sm font-bold text-[#1C243C]">
-                  5. Proteção de dados (LGPD) *
+                  4. Proteção de dados (LGPD) *
                 </h2>
               </div>
 
@@ -1606,8 +1056,8 @@ export function RegistrationForm() {
                   className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-[#1C243C]"
                 />
                 <span className="text-xs leading-relaxed text-slate-700">
-                  Concordo com o tratamento dos meus dados pessoais e das
-                  imagens enviadas exclusivamente para participação na{" "}
+                  Concordo com o tratamento dos meus dados pessoais
+                  exclusivamente para participação na{" "}
                   <strong className="text-[#1C243C]">
                     Campanha de Natal do Centro Fashion
                   </strong>
@@ -1634,8 +1084,8 @@ export function RegistrationForm() {
                 Revise suas informações
               </h2>
               <p className="mt-0.5 text-xs text-slate-600">
-                Confira seus dados, informações dos vales e fotos antes de
-                confirmar o envio.
+                Confira seus dados e informações dos vales antes de confirmar o
+                envio.
               </p>
 
               <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
@@ -1671,69 +1121,6 @@ export function RegistrationForm() {
                 </div>
               </div>
             </div>
-
-            {/* Review Document Photo */}
-            {documentPhoto && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#1C243C]">
-                    Documento oficial com foto
-                  </h3>
-                  <span className="text-[11px] font-semibold tabular-nums text-slate-500">
-                    {documentPhoto.sizeKb} KB
-                  </span>
-                </div>
-
-                {compressingDoc ? (
-                  <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-10 text-xs font-semibold text-slate-600">
-                    <RefreshCw className="h-4 w-4 animate-spin text-[#D42E68]" />
-                    Atualizando imagem...
-                  </div>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setZoomedImage({
-                          title: "Documento Oficial com Foto",
-                          src: documentPhoto.dataUrl,
-                        })
-                      }
-                      className="relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                    >
-                      <img
-                        src={documentPhoto.dataUrl}
-                        alt="Documento oficial com foto"
-                        className="h-44 w-full object-cover"
-                      />
-                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
-                        <Eye className="h-3.5 w-3.5" />
-                        Toque para ampliar
-                      </span>
-                    </button>
-
-                    <div className="mt-2.5 grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => triggerDocumentPicker("camera")}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        Substituir (câmera)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => triggerDocumentPicker("gallery")}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                      >
-                        <ImagePlus className="h-3.5 w-3.5" />
-                        Substituir (galeria)
-                      </button>
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
 
             {/* Review Vouchers */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -1804,126 +1191,6 @@ export function RegistrationForm() {
                       {voucher.street} · Box {voucher.boxNumber} ·{" "}
                       {voucher.purchaseDate}
                     </span>
-                  </div>
-
-                  {voucher.compressing ? (
-                    <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-10 text-xs font-semibold text-slate-600">
-                      <RefreshCw className="h-4 w-4 animate-spin text-[#D42E68]" />
-                      Atualizando imagem...
-                    </div>
-                  ) : (
-                    voucher.photo && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            voucher.photo &&
-                            setZoomedImage({
-                              title: `Vale-Troca #${idx + 1}`,
-                              src: voucher.photo.dataUrl,
-                            })
-                          }
-                          className="relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                        >
-                          <img
-                            src={voucher.photo.dataUrl}
-                            alt={`Vale-Troca #${idx + 1}`}
-                            className="h-44 w-full object-cover"
-                          />
-                          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
-                            <Eye className="h-3.5 w-3.5" />
-                            Toque para ampliar
-                          </span>
-                        </button>
-
-                        <div className="mt-2.5 grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              triggerVoucherPicker(voucher.localId, "camera")
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                          >
-                            <Camera className="h-3.5 w-3.5" />
-                            Substituir (câmera)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              triggerVoucherPicker(voucher.localId, "gallery")
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                          >
-                            <ImagePlus className="h-3.5 w-3.5" />
-                            Substituir (galeria)
-                          </button>
-                        </div>
-                      </>
-                    )
-                  )}
-
-                  {/* Review Comprovante */}
-                  <div className="mt-3 border-t border-slate-100 pt-3">
-                    <p className="mb-2 text-xs font-semibold text-slate-600">
-                      Comprovante de pagamento
-                    </p>
-                    {voucher.compressingReceipt ? (
-                      <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 py-8 text-xs font-semibold text-slate-600">
-                        <RefreshCw className="h-4 w-4 animate-spin text-[#D42E68]" />
-                        Atualizando comprovante...
-                      </div>
-                    ) : voucher.receiptPhoto ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            voucher.receiptPhoto &&
-                            setZoomedImage({
-                              title: `Comprovante — Vale-Troca #${idx + 1}`,
-                              src: voucher.receiptPhoto.dataUrl,
-                            })
-                          }
-                          className="relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                        >
-                          <img
-                            src={voucher.receiptPhoto.dataUrl}
-                            alt={`Comprovante do Vale-Troca #${idx + 1}`}
-                            className="h-44 w-full object-cover"
-                          />
-                          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
-                            <Eye className="h-3.5 w-3.5" />
-                            Toque para ampliar
-                          </span>
-                        </button>
-
-                        <div className="mt-2.5 grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              triggerReceiptPicker(voucher.localId, "camera")
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                          >
-                            <Camera className="h-3.5 w-3.5" />
-                            Substituir (câmera)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              triggerReceiptPicker(voucher.localId, "gallery")
-                            }
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1C243C] hover:bg-slate-50"
-                          >
-                            <ImagePlus className="h-3.5 w-3.5" />
-                            Substituir (galeria)
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
-                        Pagamento em dinheiro — sem comprovante anexado.
-                      </p>
-                    )}
                   </div>
                 </section>
               );
@@ -2050,7 +1317,7 @@ export function RegistrationForm() {
             </div>
             <button
               type="button"
-              disabled={anyCompressing || checkingCpf || cpfAlreadyUsed}
+              disabled={checkingCpf || cpfAlreadyUsed}
               onClick={handleGoToReview}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B82520] px-5 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#991B1B] active:scale-[0.99] disabled:opacity-60"
             >
@@ -2082,7 +1349,7 @@ export function RegistrationForm() {
             </button>
             <button
               type="button"
-              disabled={submitting || anyCompressing}
+              disabled={submitting}
               onClick={handleSubmit}
               className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#D42E68] px-5 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-[#b92458] active:scale-[0.99] disabled:opacity-60"
             >
@@ -2098,40 +1365,6 @@ export function RegistrationForm() {
                 </>
               )}
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Image Zoom Modal */}
-      {zoomedImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setZoomedImage(null)}
-        >
-          <div
-            className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <p className="text-sm font-bold text-[#1C243C]">
-                {zoomedImage.title}
-              </p>
-              <button
-                type="button"
-                onClick={() => setZoomedImage(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-                aria-label="Fechar visualização"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="flex max-h-[75dvh] items-center justify-center bg-slate-950 p-2">
-              <img
-                src={zoomedImage.src}
-                alt={zoomedImage.title}
-                className="max-h-[70dvh] w-auto rounded-lg object-contain"
-              />
-            </div>
           </div>
         </div>
       )}
